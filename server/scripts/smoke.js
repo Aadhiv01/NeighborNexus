@@ -40,9 +40,13 @@ async function api(path, { method = 'GET', token, body } = {}) {
   return { status: res.status, data };
 }
 
-/** Find the next date (within 14 days) that has free slots. */
-async function findOpenDate(providerId, serviceId) {
-  for (let i = 1; i <= 14; i += 1) {
+/**
+ * Find the next date (within 14 days) that has free slots, starting `from` days ahead. The reschedule
+ * section starts 3 days out: rescheduling closes 12 hours before the start, so tomorrow's first slot is
+ * inside that window for part of every evening.
+ */
+async function findOpenDate(providerId, serviceId, from = 1) {
+  for (let i = from; i <= 14; i += 1) {
     const d = new Date();
     d.setUTCDate(d.getUTCDate() + i);
     const iso = d.toISOString().slice(0, 10);
@@ -217,7 +221,7 @@ async function main() {
 
   // ── reschedule and notifications ──────────────────────────────────────
   {
-    const when = await findOpenDate(provider._id, serviceId);
+    const when = await findOpenDate(provider._id, serviceId, 3);
     const day = when.date;
     const list = async (exclude = '') =>
       (await api(`/api/bookings/slots?serviceProviderId=${provider._id}&serviceId=${serviceId}&date=${day}${exclude ? `&excludeBookingId=${exclude}` : ''}`)).data.slots;

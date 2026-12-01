@@ -79,7 +79,13 @@ const hhmm = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinu
     check('a provider cancel is recorded as the provider, with how late', pc.status === 200 && afterProv.canceledBy === 'provider' && afterProv.canceledHoursBefore > 2 && afterProv.canceledHoursBefore < 4,
       JSON.stringify({ by: afterProv.canceledBy, h: afterProv.canceledHoursBefore }));
 
-    const far = await make(24 * 5);
+    // Fixed clock times, so the booking's length never depends on the time of day the check runs.
+    const farDay = new Date(Date.now() + 5 * 24 * 3600 * 1000);
+    const far = await Booking.create({
+      user: member._id, serviceProviderId: provider._id, serviceId: provider.services[0]._id,
+      serviceName: 'Policy check', price: 1, date: startOfDayUTC(localISO(farDay)), startTime: '15:00', endTime: '16:00',
+    });
+    made.push(far._id);
     const t = target();
     const ok = await api(`/api/bookings/${far._id}/reschedule`, { method: 'POST', token: memberTok, body: t });
     check('rescheduling well before the cutoff still works', ok.status === 200, `${ok.status} ${ok.data?.msg}`);
