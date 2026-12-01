@@ -56,6 +56,7 @@ export function Badge({ tone = "neutral", children }: { tone?: keyof typeof tone
 }
 
 const statusTone: Record<BookingStatus, keyof typeof tones> = {
+  pending: "warn",
   upcoming: "accent",
   completed: "good",
   canceled: "warn",

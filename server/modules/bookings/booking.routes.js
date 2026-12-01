@@ -3,6 +3,7 @@ const express = require('express');
 const authenticate = require('../../middleware/auth');
 const validate = require('../../lib/validate');
 const Booking = require('./booking.model');
+const { HOLDING_STATUSES } = Booking;
 const ServiceProvider = require('../providers/provider.model');
 const { startOfDayUTC, slotsForDay, toMinutes, localISO, dropPastSlots, rescheduleDeadline, cancelInfo } = require('./slots');
 const config = require('../../lib/config');
@@ -28,7 +29,7 @@ async function accessTo(booking, user) {
 }
 
 const dayBookings = (serviceProviderId, day, excludeId) =>
-  Booking.find({ serviceProviderId, date: day, status: 'upcoming', ...(excludeId ? { _id: { $ne: excludeId } } : {}) })
+  Booking.find({ serviceProviderId, date: day, status: { $in: HOLDING_STATUSES }, ...(excludeId ? { _id: { $ne: excludeId } } : {}) })
     .select('startTime endTime status')
     .lean();
 
@@ -103,8 +104,10 @@ router.post('/', authenticate, validate({ body: schemas.create }), async (req, r
     return res.status(409).json({ msg: 'That slot is not available for this provider' });
   }
 
-  // The unique index is the real guard against concurrent double-booking.
+  // A provider who approves bookings gets a request. It holds the slot, like a confirmed booking, until
+  // they answer. The unique index is the real guard against concurrent double-booking either way.
   const booking = await Booking.create({
+    status: provider.requiresApproval ? 'pending' : 'upcoming',
     user: req.user.id,
     serviceProviderId,
     serviceId,
@@ -116,7 +119,7 @@ router.post('/', authenticate, validate({ body: schemas.create }), async (req, r
   });
 
   live.publish(serviceProviderId, { date });
-  notifyBooking(booking, 'created');
+  notifyBooking(booking, booking.status === 'pending' ? 'requested' : 'created');
   return res.status(201).json(booking);
 });
 
@@ -276,8 +279,8 @@ router.delete('/:id', authenticate, validate({ params: schemas.idParam }), async
   const { isOwner, isProvider } = await accessTo(booking, req.user);
   if (!isOwner && !isProvider) return res.status(403).json({ msg: 'Not your booking' });
 
-  if (booking.status !== 'upcoming') {
-    return res.status(409).json({ msg: 'Only upcoming bookings can be canceled' });
+  if (!HOLDING_STATUSES.includes(booking.status)) {
+    return res.status(409).json({ msg: 'Only upcoming bookings and open requests can be canceled' });
   }
 
   booking.set(cancelInfo(booking, isOwner ? 'member' : 'provider'));

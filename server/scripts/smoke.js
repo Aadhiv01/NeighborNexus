@@ -458,6 +458,36 @@ async function main() {
     method: 'PUT', token: prov.data.token, body: { requiresApproval: 'yes' },
   });
   check('a non-boolean setting is rejected', wrongType.status === 400);
+  // ── a request to a provider who approves bookings ─────────────────────
+  {
+    const pid = mine.data._id;
+    const svc = mine.data.services[0]._id;
+    const when = await findOpenDate(pid, svc, 4);
+    const login = async (email) => (await api('/api/auth', { method: 'POST', body: { email, password: 'password123' } })).data.token;
+    const memberTok = await login('alex@example.com');
+    const samTok = await login('sam@example.com');
+    const body = { serviceProviderId: pid, serviceId: svc, date: when.date, startTime: when.slot.start, endTime: when.slot.end };
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const offered = async () =>
+      (await api(`/api/bookings/slots?serviceProviderId=${pid}&serviceId=${svc}&date=${when.date}`)).data.slots.some((x) => x.start === when.slot.start);
+
+    const req = await api('/api/bookings', { method: 'POST', token: memberTok, body });
+    check('with approval on, a booking is created as a pending request', req.status === 201 && req.data.status === 'pending', JSON.stringify(req.data));
+    check('a pending request holds its time', !(await offered()));
+    const second = await api('/api/bookings', { method: 'POST', token: samTok, body });
+    check('another member cannot take a held time', second.status === 409, `got ${second.status}`);
+    await wait(400); // notifications are sent after the response
+    const inbox = (await api('/api/notifications', { token: prov.data.token })).data.items || [];
+    check('the provider is told about the request', inbox.some((n) => n.type === 'booking_requested' && String(n.booking) === req.data._id));
+    const mineList = (await api('/api/bookings', { token: memberTok })).data;
+    check('the member sees it as pending', mineList.some((b) => b._id === req.data._id && b.status === 'pending'));
+    const moved = await api(`/api/bookings/${req.data._id}/reschedule`, { method: 'POST', token: memberTok, body: { date: when.date, startTime: when.slot.start, endTime: when.slot.end } });
+    check('a pending request cannot be rescheduled', moved.status === 409, `got ${moved.status}`);
+    const withdrawn = await api(`/api/bookings/${req.data._id}`, { method: 'DELETE', token: memberTok });
+    check('the member can withdraw it', withdrawn.status === 200 && withdrawn.data.booking?.status === 'canceled', `got ${withdrawn.status}`);
+    check('the time is free again', await offered());
+  }
+
   const off = await api(`/api/serviceprovider/profile/${mine.data.userId}`, {
     method: 'PUT', token: prov.data.token, body: { requiresApproval: false },
   });

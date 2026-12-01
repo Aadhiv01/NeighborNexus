@@ -198,11 +198,16 @@ export default function ProviderDetail() {
             {confirmed ? (
               <div role="status" className="mt-4">
                 <p className="m-0 flex items-center gap-2 font-semibold text-good">
-                  <CheckIcon /> Booked
+                  <CheckIcon /> {confirmed.status === "pending" ? "Request sent" : "Booked"}
                 </p>
                 <p className="mb-0 mt-2">
                   {confirmed.serviceName} on {formatBookingDate(confirmed.date, "long")} at {formatTime(confirmed.startTime)}.
                 </p>
+                {confirmed.status === "pending" && (
+                  <p className="mb-0 mt-2 text-sm text-ink-soft">
+                    {provider.name.split(" ")[0]} approves each booking. The time is held for you until they answer, and we will tell you.
+                  </p>
+                )}
                 <LinkButton to="/bookings" className="mt-5 w-full">View my bookings</LinkButton>
               </div>
             ) : (
@@ -247,7 +252,7 @@ export default function ProviderDetail() {
                   </div>
                 ) : user ? (
                   <Button size="lg" className="mt-5 w-full" disabled={!slot} loading={book.isPending} onClick={submit}>
-                    {slot ? `Confirm ${formatTime(slot.start)}` : "Select a time"}
+                    {slot ? `${provider.requiresApproval ? "Request" : "Confirm"} ${formatTime(slot.start)}` : "Select a time"}
                   </Button>
                 ) : (
                   <div className="mt-5">

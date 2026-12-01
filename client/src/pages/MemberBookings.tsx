@@ -28,7 +28,7 @@ export default function MemberBookings() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: qk.bookings });
       queryClient.invalidateQueries({ queryKey: qk.slotsAll });
-      toast({ tone: "success", title: "Booking canceled", detail: "The time is available to others again." });
+      toast({ tone: "success", title: toCancel?.status === "pending" ? "Request withdrawn" : "Booking canceled", detail: "The time is available to others again." });
       setToCancel(null);
     },
     onError: (err) => {
@@ -37,9 +37,10 @@ export default function MemberBookings() {
     },
   });
 
-  const upcomingCount = bookings.filter((b) => b.status === "upcoming").length;
+  const isOpen = (b: Booking) => b.status === "upcoming" || b.status === "pending";
+  const upcomingCount = bookings.filter(isOpen).length;
   const shown = bookings
-    .filter((b) => (filter === "all" ? true : filter === "upcoming" ? b.status === "upcoming" : b.status !== "upcoming"))
+    .filter((b) => (filter === "all" ? true : filter === "upcoming" ? isOpen(b) : !isOpen(b)))
     .sort((a, b) =>
       filter === "upcoming"
         ? a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime)
@@ -102,6 +103,14 @@ export default function MemberBookings() {
               </div>
               <div className="flex items-center gap-3">
                 <StatusBadge status={b.status} />
+                {b.status === "pending" && (
+                  <>
+                    <span className="max-w-[11rem] text-right text-xs text-ink-soft">Waiting for {nameOf(b.serviceProviderId, "the provider")} to answer.</span>
+                    <Button variant="danger" size="sm" onClick={() => setToCancel(b)}>
+                      Withdraw
+                    </Button>
+                  </>
+                )}
                 {b.status === "upcoming" && (
                   <>
                     {canReschedule(b) ? (
@@ -127,13 +136,13 @@ export default function MemberBookings() {
       <ConfirmDialog
         open={Boolean(toCancel)}
         onOpenChange={(open) => !open && setToCancel(null)}
-        title="Cancel this booking?"
+        title={toCancel?.status === "pending" ? "Withdraw this request?" : "Cancel this booking?"}
         description={
           toCancel
             ? `${toCancel.serviceName || "Your booking"} with ${nameOf(toCancel.serviceProviderId, "your provider")} on ${formatBookingDate(toCancel.date, "long")}. The time goes back on offer.`
             : ""
         }
-        confirmLabel="Cancel booking"
+        confirmLabel={toCancel?.status === "pending" ? "Withdraw request" : "Cancel booking"}
         loading={cancel.isPending}
         onConfirm={() => toCancel && cancel.mutate(toCancel._id)}
       />

@@ -4,6 +4,7 @@ const authenticate = require('../../middleware/auth');
 const validate = require('../../lib/validate');
 const ServiceProvider = require('./provider.model');
 const Booking = require('../bookings/booking.model');
+const { HOLDING_STATUSES } = Booking;
 const { toMinutes, startOfDayUTC, localISO, nextOpenSlot } = require('../bookings/slots');
 const schemas = require('./provider.schemas');
 const { notifyBooking } = require('../notifications/notify');
@@ -96,7 +97,7 @@ router.get('/', validate({ query: schemas.searchQuery }), async (req, res) => {
   const booked = await Booking.find({
     serviceProviderId: { $in: providers.map((p) => p._id) },
     date: { $gte: start, $lt: end },
-    status: 'upcoming',
+    status: { $in: HOLDING_STATUSES },
   })
     .select('serviceProviderId date startTime endTime status')
     .lean();
@@ -222,11 +223,11 @@ router.get('/time-off', authenticate, async (req, res) => {
   return res.json(upcoming);
 });
 
-/** Upcoming bookings that fall inside a time off entry (any time of the day if it has no hours). */
+/** Upcoming bookings and open requests that fall inside a time off entry (any time of the day if it has no hours). */
 async function bookingsInside(provider, entry) {
   const found = await Booking.find({
     serviceProviderId: provider._id,
-    status: 'upcoming',
+    status: { $in: HOLDING_STATUSES },
     date: { $gte: startOfDayUTC(entry.startDate), $lte: startOfDayUTC(entry.endDate) },
   }).populate('user', 'name').lean();
   if (!entry.startTime) return found;
@@ -263,7 +264,7 @@ router.post('/time-off', authenticate, validate({ body: schemas.timeOff }), asyn
   let canceled = 0;
   if (decision === 'cancel') {
     for (const b of inside) {
-      const booking = await Booking.findOneAndUpdate({ _id: b._id, status: 'upcoming' }, { $set: cancelInfo(b, 'provider') }, { new: true });
+      const booking = await Booking.findOneAndUpdate({ _id: b._id, status: { $in: HOLDING_STATUSES } }, { $set: cancelInfo(b, 'provider') }, { new: true });
       if (!booking) continue; // changed in the meantime
       canceled += 1;
       notifyBooking(booking, 'canceled', { by: 'provider' });

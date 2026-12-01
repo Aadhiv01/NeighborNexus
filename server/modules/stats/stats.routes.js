@@ -1,6 +1,7 @@
 const express = require('express');
 const ServiceProvider = require('../providers/provider.model');
 const Booking = require('../bookings/booking.model');
+const { HOLDING_STATUSES } = Booking;
 const { slotsForDay, startOfDayUTC, localISO, dropPastSlots } = require('../bookings/slots');
 
 const router = express.Router();
@@ -45,7 +46,7 @@ async function compute() {
 
   const start = startOfDayUTC(localISO(new Date()));
   const end = new Date(start.getTime() + DAYS * 86400000);
-  const booked = await Booking.find({ serviceProviderId: { $in: providers.map((p) => p._id) }, date: { $gte: start, $lt: end }, status: 'upcoming' })
+  const booked = await Booking.find({ serviceProviderId: { $in: providers.map((p) => p._id) }, date: { $gte: start, $lt: end }, status: { $in: HOLDING_STATUSES } })
     .select('serviceProviderId date startTime endTime status')
     .lean();
   const byDay = new Map();

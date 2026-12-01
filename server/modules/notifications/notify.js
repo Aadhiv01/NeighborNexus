@@ -56,6 +56,9 @@ async function notifyBookingUnsafe(booking, event, { by, was }) {
   if (event === 'created') {
     return notify(provider.userId, { type: 'booking_created', title: 'New booking', body: `${member.name} booked ${service} for ${when}.`, link: PROVIDER_LINK, ...ids });
   }
+  if (event === 'requested') {
+    return notify(provider.userId, { type: 'booking_requested', title: 'New booking request', body: `${member.name} asked for ${service} on ${when}. The time is held until you accept or decline.`, link: PROVIDER_LINK, ...ids });
+  }
   if (event === 'rescheduled') {
     return notify(provider.userId, { type: 'booking_rescheduled', title: 'Booking rescheduled', body: `${member.name} moved ${service} from ${was} to ${when}.`, link: PROVIDER_LINK, ...ids });
   }

@@ -72,7 +72,7 @@ export interface NextAvailable {
   end: string;
 }
 
-export type BookingStatus = "upcoming" | "completed" | "canceled";
+export type BookingStatus = "pending" | "upcoming" | "completed" | "canceled";
 
 /** Populated references arrive as small objects, unpopulated ones as an id string. */
 export interface Person {
@@ -160,6 +160,7 @@ export interface Stats {
 
 export type NotificationType =
   | "booking_created"
+  | "booking_requested"
   | "booking_canceled"
   | "booking_rescheduled"
   | "booking_completed"
