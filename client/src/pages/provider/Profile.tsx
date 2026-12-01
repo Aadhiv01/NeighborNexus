@@ -27,6 +27,7 @@ interface Form {
   phone: string;
   email: string;
   availableForEmergency: boolean;
+  requiresApproval: boolean;
 }
 
 const toForm = (p: Provider): Form => ({
@@ -37,6 +38,7 @@ const toForm = (p: Provider): Form => ({
   phone: p.contactInfo?.phone || "",
   email: p.contactInfo?.email || "",
   availableForEmergency: Boolean(p.availableForEmergency),
+  requiresApproval: Boolean(p.requiresApproval),
 });
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
@@ -68,6 +70,7 @@ export default function ProviderProfile() {
         location: v.location,
         experience: Number(v.experience) || 0,
         availableForEmergency: v.availableForEmergency,
+        requiresApproval: v.requiresApproval,
         contactInfo: { phone: v.phone, email: v.email },
       }),
     onSuccess: () => {
@@ -146,6 +149,14 @@ export default function ProviderProfile() {
             <div className="flex items-center">
               <SwitchField label="Emergency call-outs" hint="Show an emergency badge on your listing." checked={form.availableForEmergency} onChange={set("availableForEmergency")} />
             </div>
+            <div className="flex items-center">
+              <SwitchField
+                label="Ask me first"
+                hint="Bookings become requests you accept or decline. The time is held for the member while you decide."
+                checked={form.requiresApproval}
+                onChange={set("requiresApproval")}
+              />
+            </div>
             <TextArea className="md:col-span-2" label="Bio" rows={4} value={form.bio} onChange={(e) => set("bio")(e.target.value)} />
             <button type="submit" className="sr-only">Save changes</button>
           </form>
@@ -157,6 +168,7 @@ export default function ProviderProfile() {
               <Fact label="Experience">{profile.experience || 0} years</Fact>
               <Fact label="Phone">{profile.contactInfo?.phone || "—"}</Fact>
               <Fact label="Contact email">{profile.contactInfo?.email || "—"}</Fact>
+              <Fact label="New bookings">{profile.requiresApproval ? "You approve each one" : "Booked instantly"}</Fact>
               <Fact label="Emergency call-outs">{profile.availableForEmergency ? <Badge tone="warn">Available</Badge> : "Not offered"}</Fact>
             </dl>
             <div className="mt-6">

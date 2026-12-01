@@ -63,6 +63,24 @@ test.describe.serial("provider tools", () => {
     await expect(page.getByText("555-0100")).toBeVisible();
   });
 
+  test("switching on Ask me first is saved, shown, and can be switched off again", async ({ page }) => {
+    await page.goto("/dashboard/serviceprovider/profile");
+    await expect(page.getByText("Booked instantly")).toBeVisible();
+
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await page.getByRole("switch", { name: /Ask me first/ }).click();
+    await page.getByRole("button", { name: "Save changes" }).first().click();
+    await expect(toastRegion(page)).toContainText("Profile saved");
+    await page.reload();
+    await expect(page.getByText("You approve each one")).toBeVisible();
+
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await page.getByRole("switch", { name: /Ask me first/ }).click();
+    await page.getByRole("button", { name: "Save changes" }).first().click();
+    await expect(toastRegion(page)).toContainText("Profile saved");
+    await expect(page.getByText("Booked instantly")).toBeVisible();
+  });
+
   test("save and remove the map location, rounded to about 1 km", async ({ page, request }) => {
     await page.goto("/dashboard/serviceprovider/profile");
     await page.getByRole("button", { name: /Use my current location|Update from my location/ }).click();

@@ -103,6 +103,8 @@ const ServiceProviderSchema = new mongoose.Schema(
     location: { type: String, trim: true },
     geo: { type: PointSchema, default: undefined },
     availableForEmergency: { type: Boolean, default: false },
+    // When true, a booking is a request the provider accepts or declines, and it holds the slot meanwhile.
+    requiresApproval: { type: Boolean, default: false },
   },
   { timestamps: true }
 );

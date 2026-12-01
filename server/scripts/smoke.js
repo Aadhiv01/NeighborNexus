@@ -445,6 +445,24 @@ async function main() {
   });
   check('location can be cleared', cleared.status === 200 && cleared.data.geo === undefined);
 
+  // Approval mode is a provider setting, off by default, and public so members know what to expect.
+  check('approval is off by default', mine.data.requiresApproval === false, JSON.stringify(mine.data.requiresApproval));
+  const asked = await api(`/api/serviceprovider/profile/${mine.data.userId}`, {
+    method: 'PUT', token: prov.data.token, body: { requiresApproval: true },
+  });
+  check('a provider can switch approval on', asked.status === 200 && asked.data.requiresApproval === true);
+  const listed = (await api('/api/serviceprovider')).data.find((p) => p.userId === mine.data.userId);
+  const publicPage = await api(`/api/serviceprovider/profile/${mine.data.userId}`);
+  check('members can see the setting on the list and on the profile', listed?.requiresApproval === true && publicPage.data.requiresApproval === true);
+  const wrongType = await api(`/api/serviceprovider/profile/${mine.data.userId}`, {
+    method: 'PUT', token: prov.data.token, body: { requiresApproval: 'yes' },
+  });
+  check('a non-boolean setting is rejected', wrongType.status === 400);
+  const off = await api(`/api/serviceprovider/profile/${mine.data.userId}`, {
+    method: 'PUT', token: prov.data.token, body: { requiresApproval: false },
+  });
+  check('and off again', off.status === 200 && off.data.requiresApproval === false);
+
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);
 }

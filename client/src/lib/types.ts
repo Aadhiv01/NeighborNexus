@@ -57,6 +57,8 @@ export interface Provider {
   contactInfo?: { phone?: string; email?: string };
   location?: string;
   availableForEmergency?: boolean;
+  /** True when bookings are requests the provider must accept. */
+  requiresApproval?: boolean;
   /** GeoJSON point as [longitude, latitude], rounded to about 1 km. */
   geo?: { type: "Point"; coordinates: [number, number] };
   /** Only present on discovery results. */
@@ -116,6 +118,8 @@ export interface ProfileUpdate {
   location?: string;
   experience?: number;
   availableForEmergency?: boolean;
+  /** True when bookings are requests the provider must accept. */
+  requiresApproval?: boolean;
   contactInfo?: { phone?: string; email?: string };
   /** null removes the saved location. */
   geo?: { lat: number; lng: number } | null;

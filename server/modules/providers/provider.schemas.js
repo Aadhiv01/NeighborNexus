@@ -81,6 +81,7 @@ const profile = z.object({
   contactInfo: z.object({ phone: optionalText, email: optionalText }).optional(),
   location: optionalText,
   availableForEmergency: z.boolean().optional(),
+  requiresApproval: z.boolean().optional(),
   // null clears the location. Stored as a rounded GeoJSON point (see routes).
   geo: z
     .object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) })
