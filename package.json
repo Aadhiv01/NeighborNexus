@@ -15,7 +15,8 @@
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "check:policies": "node server/scripts/check-policies.js",
-    "check:timeoff": "node server/scripts/check-timeoff.js"
+    "check:timeoff": "node server/scripts/check-timeoff.js",
+    "check:index": "node server/scripts/check-index.js"
   },
   "keywords": [],
   "author": "",

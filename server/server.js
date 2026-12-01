@@ -11,6 +11,7 @@ const providerRoutes = require('./modules/providers/provider.routes');
 const bookingRoutes = require('./modules/bookings/booking.routes');
 const statsRoutes = require('./modules/stats/stats.routes');
 const notificationRoutes = require('./modules/notifications/notification.routes');
+const Booking = require('./modules/bookings/booking.model');
 const live = require('./lib/live');
 const { sendDueReminders } = require('./modules/notifications/reminders');
 
@@ -70,6 +71,7 @@ async function start() {
   try {
     await mongoose.connect(config.MONGO_URI);
     logger.info(`Database connected: ${mongoose.connection.name}`);
+    await Booking.ensureSlotIndex();
   } catch (err) {
     logger.fatal({ err }, 'Database connection failed');
     process.exit(1);

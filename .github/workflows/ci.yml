@@ -42,6 +42,7 @@ jobs:
       - run: npm run check:reminders
       - run: npm run check:policies
       - run: npm run check:timeoff
+      - run: npm run check:index
 
   client:
     name: Client (types, build)

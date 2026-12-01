@@ -1,6 +1,9 @@
 const mongoose = require('mongoose');
 
-const BOOKING_STATUSES = ['upcoming', 'completed', 'canceled'];
+// 'pending' is a request waiting for the provider to accept or decline. It holds the slot, like 'upcoming'.
+const BOOKING_STATUSES = ['pending', 'upcoming', 'completed', 'canceled'];
+// The statuses that occupy a slot. Completed and canceled ones do not.
+const HOLDING_STATUSES = ['pending', 'upcoming'];
 
 const BookingSchema = new mongoose.Schema(
   {
@@ -47,20 +50,43 @@ const BookingSchema = new mongoose.Schema(
     // Set once the reminder has gone out. Cleared by a reschedule so a new reminder is sent.
     reminderSentAt: { type: Date },
   },
-  { timestamps: true }
+  // Indexes are created by `ensureSlotIndex` below, in an order that survives an older database. Letting
+  // Mongoose create them on load would collide with the old slot index before it has been replaced.
+  { timestamps: true, autoIndex: false }
 );
 
 // The double-booking guard. Two concurrent requests for the same slot
 // cannot both win: the second write fails with a duplicate-key error,
-// which the error handler turns into a 409. Only 'upcoming' bookings
-// occupy a slot, so canceling frees it again.
-BookingSchema.index(
-  { serviceProviderId: 1, date: 1, startTime: 1 },
-  { unique: true, partialFilterExpression: { status: 'upcoming' } }
-);
+// which the error handler turns into a 409. Only 'pending' and 'upcoming'
+// bookings occupy a slot, so canceling or declining frees it again.
+const SLOT_INDEX = { serviceProviderId: 1, date: 1, startTime: 1 };
+const SLOT_INDEX_OPTIONS = {
+  name: 'serviceProviderId_1_date_1_startTime_1',
+  unique: true,
+  partialFilterExpression: { status: { $in: HOLDING_STATUSES } },
+};
+BookingSchema.index(SLOT_INDEX, SLOT_INDEX_OPTIONS);
 
 BookingSchema.index({ user: 1, date: -1 });
 BookingSchema.index({ serviceProviderId: 1, date: -1 });
 
-module.exports = mongoose.model('Booking', BookingSchema);
+const Booking = mongoose.model('Booking', BookingSchema);
+
+/**
+ * Databases created before pending requests have this index covering 'upcoming' only. MongoDB will not
+ * change an index's filter in place, so replace it. Safe to run on every start: it does nothing when the
+ * index is already right. Existing data needs no change, because every upcoming booking is still covered.
+ */
+Booking.ensureSlotIndex = async function ensureSlotIndex() {
+  const collection = Booking.collection;
+  const existing = (await collection.indexes().catch(() => [])).find((i) => i.name === SLOT_INDEX_OPTIONS.name);
+  const wanted = JSON.stringify(SLOT_INDEX_OPTIONS.partialFilterExpression);
+  if (existing && JSON.stringify(existing.partialFilterExpression) !== wanted) {
+    await collection.dropIndex(SLOT_INDEX_OPTIONS.name);
+  }
+  await Booking.createIndexes();
+};
+
+module.exports = Booking;
 module.exports.BOOKING_STATUSES = BOOKING_STATUSES;
+module.exports.HOLDING_STATUSES = HOLDING_STATUSES;
