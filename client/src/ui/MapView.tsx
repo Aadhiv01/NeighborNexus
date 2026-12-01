@@ -35,6 +35,8 @@ export default function MapView({
   const container = useRef<HTMLDivElement>(null);
   const pins = useRef(new Map<string, HTMLButtonElement>());
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Some browsers and virtual machines cannot create a WebGL context, and MapLibre throws then.
+  const [unavailable, setUnavailable] = useState(false);
   const selected = providers.find((p) => p._id === selectedId) ?? null;
 
   // Rebuild the map only when the set of pins or the user's position really changes,
@@ -46,13 +48,20 @@ export default function MapView({
   useEffect(() => {
     if (!container.current) return;
     const located = latest.current.filter((p) => p.geo);
-    const map = new maplibregl.Map({
-      container: container.current,
-      style: STYLE,
-      center: here ? [here.lng, here.lat] : located[0]?.geo?.coordinates ?? [-79.38, 43.65],
-      zoom: 10,
-      attributionControl: { compact: true },
-    });
+    let map: maplibregl.Map;
+    try {
+      map = new maplibregl.Map({
+        container: container.current,
+        style: STYLE,
+        center: here ? [here.lng, here.lat] : located[0]?.geo?.coordinates ?? [-79.38, 43.65],
+        zoom: 10,
+        attributionControl: { compact: true },
+      });
+    } catch {
+      setUnavailable(true);
+      return;
+    }
+    setUnavailable(false);
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
 
     const bounds = new maplibregl.LngLatBounds();
@@ -110,13 +119,36 @@ export default function MapView({
 
   return (
     <div>
+      {unavailable && (
+        <div role="status" className="rounded-card border border-line bg-surface-2 p-4">
+          <p className="m-0 font-semibold">The map can’t run in this browser.</p>
+          <p className="mt-1 text-sm text-ink-soft">Here is the same list, nearest first where we know where you are.</p>
+          <ul className="m-0 mt-3 grid list-none gap-2 p-0">
+            {providers.map((p) => (
+              <li key={p._id}>
+                <Link
+                  to={`/services/${p.userId}`}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-line bg-surface p-3 hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                >
+                  <span className="font-semibold">{p.name}</span>
+                  <span className="text-sm text-ink-soft">
+                    {categoriesOf(p).join(" · ")}
+                    {p.distanceMeters != null && ` · ${formatDistance(p.distanceMeters)}`}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <div
         ref={container}
         role="region"
         aria-label="Map of providers. The list view has the same information."
+        hidden={unavailable}
         className="h-[26rem] w-full overflow-hidden rounded-card border border-line bg-surface-2"
       />
-      <div className="mt-3 min-h-[5.5rem]" aria-live="polite">
+      <div className="mt-3 min-h-[5.5rem]" aria-live="polite" hidden={unavailable}>
         {selected ? (
           <Link
             to={`/services/${selected.userId}`}

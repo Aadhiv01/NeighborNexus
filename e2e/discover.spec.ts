@@ -75,6 +75,9 @@ test.describe("near me and the map", () => {
   test("the map has a keyboard-reachable pin per located provider", async ({ page }) => {
     await page.goto("/services");
     await pick(page.getByRole("radio", { name: "Map" }));
+    // Headless Firefox on a CI runner has no WebGL, so the map falls back to a list there (tested below).
+    const hasWebGL = await page.evaluate(() => !!document.createElement("canvas").getContext("webgl2"));
+    test.skip(!hasWebGL, "this browser cannot create a WebGL context");
     const pins = page.locator('button[aria-label*=", from $"]');
     await expect(pins).toHaveCount(4);
 
@@ -85,6 +88,23 @@ test.describe("near me and the map", () => {
     await pins.nth(2).focus();
     await page.keyboard.press("Enter");
     await expect(page.getByText("View times →")).toBeVisible();
+  });
+});
+
+test.describe("a browser without WebGL", () => {
+  test("the map view falls back to a plain list of providers", async ({ page }) => {
+    // Make every WebGL request fail, as it does in some browsers and virtual machines.
+    await page.addInitScript(() => {
+      const real = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (type: string, ...rest: unknown[]) {
+        if (/webgl/i.test(type)) return null;
+        return (real as (...a: unknown[]) => unknown).call(this, type, ...rest) as never;
+      } as typeof real;
+    });
+    await page.goto("/services");
+    await pick(page.getByRole("radio", { name: "Map" }));
+    await expect(page.getByText("The map can’t run in this browser.")).toBeVisible();
+    await expect(page.getByRole("link", { name: /Maya Chen/ })).toBeVisible();
   });
 });
 
