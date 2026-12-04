@@ -141,8 +141,14 @@ function cancelInfo(b, by, now = new Date()) {
   };
 }
 
+/** A provider turning down a request. Stored like a cancel, but flagged so it is not counted as one. */
+function declineInfo(b, now = new Date()) {
+  return { ...cancelInfo(b, 'provider', now), declined: true };
+}
+
 module.exports = {
   bookingStart,
+  declineInfo,
   rescheduleDeadline,
   cancelInfo,
   dropPastSlots,

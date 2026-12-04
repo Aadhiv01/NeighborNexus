@@ -63,7 +63,7 @@ const searchQuery = z
 const userIdParam = z.object({ userId: objectId('Invalid user id') });
 const bookingIdParam = z.object({ bookingId: objectId('Invalid booking id') });
 
-const statuses = ['upcoming', 'completed', 'canceled'];
+const statuses = ['upcoming', 'completed', 'canceled']; // 'upcoming' accepts a pending request
 const bookingStatus = z.object({
   status: z.enum(statuses, `status must be one of ${statuses.join(', ')}`),
 });

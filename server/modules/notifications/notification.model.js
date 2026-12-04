@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 
-const TYPES = ['booking_created', 'booking_requested', 'booking_canceled', 'booking_rescheduled', 'booking_completed', 'reminder'];
+const TYPES = ['booking_created', 'booking_requested', 'booking_accepted', 'booking_declined', 'booking_canceled', 'booking_rescheduled', 'booking_completed', 'reminder'];
 
 const NotificationSchema = new mongoose.Schema(
   {

@@ -5,7 +5,7 @@ const validate = require('../../lib/validate');
 const Booking = require('./booking.model');
 const { HOLDING_STATUSES } = Booking;
 const ServiceProvider = require('../providers/provider.model');
-const { startOfDayUTC, slotsForDay, toMinutes, localISO, dropPastSlots, rescheduleDeadline, cancelInfo } = require('./slots');
+const { startOfDayUTC, slotsForDay, toMinutes, localISO, dropPastSlots, rescheduleDeadline, cancelInfo, declineInfo } = require('./slots');
 const config = require('../../lib/config');
 const schemas = require('./booking.schemas');
 const { notifyBooking } = require('../notifications/notify');
@@ -283,11 +283,13 @@ router.delete('/:id', authenticate, validate({ params: schemas.idParam }), async
     return res.status(409).json({ msg: 'Only upcoming bookings and open requests can be canceled' });
   }
 
-  booking.set(cancelInfo(booking, isOwner ? 'member' : 'provider'));
+  // A provider turning down a pending request is a decline, not a cancellation.
+  const declining = !isOwner && booking.status === 'pending';
+  booking.set(declining ? declineInfo(booking) : cancelInfo(booking, isOwner ? 'member' : 'provider'));
   await booking.save();
 
   live.publish(booking.serviceProviderId, {});
-  notifyBooking(booking, 'canceled', { by: isOwner ? 'member' : 'provider' });
+  notifyBooking(booking, declining ? 'declined' : 'canceled', { by: isOwner ? 'member' : 'provider' });
   return res.json({ msg: 'Booking canceled', booking });
 });
 

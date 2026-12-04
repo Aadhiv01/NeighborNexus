@@ -99,6 +99,8 @@ export interface Booking {
   rescheduleDeadline?: string;
   canceledBy?: "member" | "provider";
   canceledHoursBefore?: number;
+  /** True when the provider turned down a request (not counted as a cancellation). */
+  declined?: boolean;
 }
 
 export interface SlotsResponse {
@@ -161,6 +163,8 @@ export interface Stats {
 export type NotificationType =
   | "booking_created"
   | "booking_requested"
+  | "booking_accepted"
+  | "booking_declined"
   | "booking_canceled"
   | "booking_rescheduled"
   | "booking_completed"

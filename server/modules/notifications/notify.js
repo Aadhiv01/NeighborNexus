@@ -59,6 +59,12 @@ async function notifyBookingUnsafe(booking, event, { by, was }) {
   if (event === 'requested') {
     return notify(provider.userId, { type: 'booking_requested', title: 'New booking request', body: `${member.name} asked for ${service} on ${when}. The time is held until you accept or decline.`, link: PROVIDER_LINK, ...ids });
   }
+  if (event === 'accepted') {
+    return notify(booking.user?._id ?? booking.user, { type: 'booking_accepted', title: 'Request accepted', body: `${provider.name} accepted ${service} on ${when}. It is now booked.`, link: MEMBER_LINK, ...ids });
+  }
+  if (event === 'declined') {
+    return notify(booking.user?._id ?? booking.user, { type: 'booking_declined', title: 'Request declined', body: `${provider.name} can't take ${service} on ${when}. The time is free again, so you can pick another.`, link: MEMBER_LINK, ...ids });
+  }
   if (event === 'rescheduled') {
     return notify(provider.userId, { type: 'booking_rescheduled', title: 'Booking rescheduled', body: `${member.name} moved ${service} from ${was} to ${when}.`, link: PROVIDER_LINK, ...ids });
   }

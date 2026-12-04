@@ -9,7 +9,7 @@ const { toMinutes, startOfDayUTC, localISO, nextOpenSlot } = require('../booking
 const schemas = require('./provider.schemas');
 const { notifyBooking } = require('../notifications/notify');
 const live = require('../../lib/live');
-const { cancelInfo } = require('../bookings/slots');
+const { cancelInfo, declineInfo, bookingStart } = require('../bookings/slots');
 
 const router = express.Router();
 
@@ -264,10 +264,10 @@ router.post('/time-off', authenticate, validate({ body: schemas.timeOff }), asyn
   let canceled = 0;
   if (decision === 'cancel') {
     for (const b of inside) {
-      const booking = await Booking.findOneAndUpdate({ _id: b._id, status: { $in: HOLDING_STATUSES } }, { $set: cancelInfo(b, 'provider') }, { new: true });
+      const booking = await Booking.findOneAndUpdate({ _id: b._id, status: { $in: HOLDING_STATUSES } }, { $set: b.status === 'pending' ? declineInfo(b) : cancelInfo(b, 'provider') }, { new: true });
       if (!booking) continue; // changed in the meantime
       canceled += 1;
-      notifyBooking(booking, 'canceled', { by: 'provider' });
+      notifyBooking(booking, b.status === 'pending' ? 'declined' : 'canceled', { by: 'provider' });
     }
   }
   live.publish(provider._id, {});
@@ -313,12 +313,31 @@ router.put(
     });
     if (!booking) return res.status(404).json({ msg: 'Booking not found' });
 
-    if (req.valid.body.status === 'canceled') booking.set(cancelInfo(booking, 'provider'));
-    else booking.status = req.valid.body.status;
+    const to = req.valid.body.status;
+    const wasPending = booking.status === 'pending';
+    if (booking.status === to) return res.json(booking); // already there; nothing to record again
+
+    if (wasPending) {
+      // A request can only be answered: accept it (it becomes upcoming) or decline it.
+      if (to !== 'upcoming' && to !== 'canceled') {
+        return res.status(409).json({ msg: 'A request can only be accepted or declined' });
+      }
+      if (to === 'upcoming' && bookingStart(booking) < new Date()) {
+        return res.status(409).json({ msg: 'That time has already passed, so the request can only be declined' });
+      }
+    } else if (booking.status !== to) {
+      if (booking.status !== 'upcoming' || to === 'upcoming') {
+        return res.status(409).json({ msg: `Cannot move a ${booking.status} booking to ${to}` });
+      }
+    }
+
+    if (to === 'canceled') booking.set(wasPending ? declineInfo(booking) : cancelInfo(booking, 'provider'));
+    else booking.status = to;
     await booking.save();
     live.publish(booking.serviceProviderId, {});
-    if (booking.status === 'canceled') notifyBooking(booking, 'canceled', { by: 'provider' });
-    if (booking.status === 'completed') notifyBooking(booking, 'completed');
+    if (to === 'canceled') notifyBooking(booking, wasPending ? 'declined' : 'canceled', { by: 'provider' });
+    if (to === 'upcoming' && wasPending) notifyBooking(booking, 'accepted');
+    if (to === 'completed') notifyBooking(booking, 'completed');
     return res.json(booking);
   }
 );

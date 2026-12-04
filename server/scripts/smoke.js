@@ -486,6 +486,37 @@ async function main() {
     const withdrawn = await api(`/api/bookings/${req.data._id}`, { method: 'DELETE', token: memberTok });
     check('the member can withdraw it', withdrawn.status === 200 && withdrawn.data.booking?.status === 'canceled', `got ${withdrawn.status}`);
     check('the time is free again', await offered());
+
+    // The provider answers: accept one request, decline another.
+    const answer = (id, status, token = prov.data.token) =>
+      api(`/api/serviceprovider/bookings/${id}`, { method: 'PUT', token, body: { status } });
+    const inboxOf = async (token) => (await api('/api/notifications', { token })).data.items || [];
+
+    const r1 = await api('/api/bookings', { method: 'POST', token: memberTok, body });
+    check('a member can ask again for the freed time', r1.status === 201 && r1.data.status === 'pending');
+    check('a member cannot answer a request', (await answer(r1.data._id, 'upcoming', memberTok)).status === 403);
+    const accepted = await answer(r1.data._id, 'upcoming');
+    check('the provider can accept a request', accepted.status === 200 && accepted.data.status === 'upcoming', JSON.stringify(accepted.data));
+    check('accepting twice changes nothing', (await answer(r1.data._id, 'upcoming')).status === 200);
+    await wait(400);
+    check('the member is told it was accepted', (await inboxOf(memberTok)).some((n) => n.type === 'booking_accepted' && String(n.booking) === r1.data._id));
+    check('an accepted booking now has a reschedule deadline like any other', (await api(`/api/bookings`, { token: memberTok })).data.find((b) => b._id === r1.data._id)?.rescheduleDeadline != null);
+    check('an accepted booking still holds its time', (await api('/api/bookings', { method: 'POST', token: samTok, body })).status === 409);
+    check('the provider can cancel the accepted booking', (await answer(r1.data._id, 'canceled')).data.canceledBy === 'provider');
+
+    const r2 = await api('/api/bookings', { method: 'POST', token: memberTok, body });
+    const declined = await answer(r2.data._id, 'canceled');
+    check('the provider can decline a request', declined.status === 200 && declined.data.status === 'canceled' && declined.data.declined === true, JSON.stringify(declined.data));
+    check('a decline is flagged so it is not counted as a late cancel', declined.data.canceledBy === 'provider' && declined.data.declined === true);
+    check('declining frees the time', await offered());
+    await wait(400);
+    check('the member is told it was declined', (await inboxOf(memberTok)).some((n) => n.type === 'booking_declined' && String(n.booking) === r2.data._id));
+    check('a canceled booking cannot be completed', (await answer(r2.data._id, 'completed')).status === 409);
+
+    const r3 = await api('/api/bookings', { method: 'POST', token: memberTok, body });
+    check('a request cannot be marked completed before it is accepted', (await answer(r3.data._id, 'completed')).status === 409);
+    const viaDelete = await api(`/api/bookings/${r3.data._id}`, { method: 'DELETE', token: prov.data.token });
+    check('declining by cancel is also a decline', viaDelete.status === 200 && viaDelete.data.booking?.declined === true);
   }
 
   const off = await api(`/api/serviceprovider/profile/${mine.data.userId}`, {

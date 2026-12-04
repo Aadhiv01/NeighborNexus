@@ -12,6 +12,8 @@ import { BoltIcon, CalendarIcon, CheckIcon, XIcon } from "../ui/Icons";
 const ICONS: Record<NotificationType, typeof BoltIcon> = {
   booking_created: CalendarIcon,
   booking_requested: CalendarIcon,
+  booking_accepted: CheckIcon,
+  booking_declined: XIcon,
   booking_rescheduled: CalendarIcon,
   booking_canceled: XIcon,
   booking_completed: CheckIcon,

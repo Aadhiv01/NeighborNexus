@@ -47,6 +47,9 @@ const BookingSchema = new mongoose.Schema(
     canceledBy: { type: String, enum: ['member', 'provider'] },
     canceledAt: { type: Date },
     canceledHoursBefore: { type: Number },
+    // True when the provider turned down a request. A decline is an answer, not a cancellation, so it
+    // is left out of the provider's cancellation record.
+    declined: { type: Boolean },
     // Set once the reminder has gone out. Cleared by a reschedule so a new reminder is sent.
     reminderSentAt: { type: Date },
   },

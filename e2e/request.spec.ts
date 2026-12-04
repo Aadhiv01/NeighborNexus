@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
-import { MEMBER, chooseDayWithSlots, toastRegion, pick } from "./helpers";
+import { MEMBER, PROVIDER, chooseDayWithSlots, toastRegion, pick } from "./helpers";
 
 const API = "http://localhost:4100/api";
 
@@ -44,5 +44,66 @@ test.describe.serial("a provider who approves bookings", () => {
     await pick(page.getByRole("radio", { name: "Past" }));
     await expect(page.getByRole("listitem").filter({ hasText: "Emergency leak repair" }).first().getByText("Canceled", { exact: true })).toBeVisible();
     await ctx.close();
+  });
+
+  test("the provider accepts a request and the member is told and sees it booked", async ({ browser }) => {
+    const memberCtx = await browser.newContext({ storageState: MEMBER });
+    const providerCtx = await browser.newContext({ storageState: PROVIDER });
+    const member = await memberCtx.newPage();
+    const provider = await providerCtx.newPage();
+
+    await member.goto("/services");
+    await member.locator("a", { hasText: "Maya Chen" }).click();
+    await chooseDayWithSlots(member, "book", 3, 2);
+    await pick(member.locator('input[name="book-slot"]').first());
+    await member.getByRole("button", { name: /^Request/ }).click();
+    await expect(member.getByText("Request sent", { exact: true })).toBeVisible();
+
+    await provider.goto("/dashboard/serviceprovider/bookings");
+    await provider.getByRole("button", { name: /Accept request from/ }).first().click();
+    await expect(toastRegion(provider)).toContainText("Request accepted");
+    await expect(provider.getByRole("button", { name: /Accept request from/ })).toHaveCount(0);
+
+    await member.goto("/bookings");
+    const row = member.getByRole("listitem").filter({ hasText: "Emergency leak repair" }).first();
+    await expect(row.getByText("Upcoming", { exact: true })).toBeVisible();
+    await expect(row.getByText(/You can reschedule until/)).toBeVisible();
+    await member.goto("/notifications");
+    await expect(member.getByText("Request accepted")).toBeVisible();
+
+    // Tidy up: the member cancels, which also frees the time for the next test.
+    await member.goto("/bookings");
+    await row.getByRole("button", { name: "Cancel", exact: true }).click();
+    await member.getByRole("button", { name: "Cancel booking" }).click();
+    await expect(toastRegion(member)).toContainText("Booking canceled");
+    await memberCtx.close();
+    await providerCtx.close();
+  });
+
+  test("the provider declines a request and the member is told", async ({ browser }) => {
+    const memberCtx = await browser.newContext({ storageState: MEMBER });
+    const providerCtx = await browser.newContext({ storageState: PROVIDER });
+    const member = await memberCtx.newPage();
+    const provider = await providerCtx.newPage();
+
+    await member.goto("/services");
+    await member.locator("a", { hasText: "Maya Chen" }).click();
+    await chooseDayWithSlots(member, "book", 3, 2);
+    await pick(member.locator('input[name="book-slot"]').first());
+    await member.getByRole("button", { name: /^Request/ }).click();
+    await expect(member.getByText("Request sent", { exact: true })).toBeVisible();
+
+    await provider.goto("/dashboard/serviceprovider/bookings");
+    await provider.getByRole("button", { name: /Decline request from/ }).first().click();
+    await expect(provider.getByRole("alertdialog")).toContainText("they are told you can’t take it");
+    await provider.getByRole("button", { name: "Decline request" }).click();
+    await expect(toastRegion(provider)).toContainText("Request declined");
+
+    await member.goto("/notifications");
+    await expect(member.getByText("Request declined")).toBeVisible();
+    await member.goto("/bookings");
+    await expect(member.getByText("Pending", { exact: true })).toHaveCount(0);
+    await memberCtx.close();
+    await providerCtx.close();
   });
 });

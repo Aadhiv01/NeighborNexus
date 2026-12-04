@@ -28,7 +28,7 @@ export default function ProviderDashboard() {
     .filter((b) => b.status === "upcoming")
     .sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime));
 
-  const byYou = bookings.filter((b) => b.status === "canceled" && b.canceledBy === "provider");
+  const byYou = bookings.filter((b) => b.status === "canceled" && b.canceledBy === "provider" && !b.declined);
   const lateByYou = byYou.filter((b) => (b.canceledHoursBefore ?? 99) < 24).length;
   const services = profile.data?.services ?? [];
   const hasHours = (profile.data?.availability ?? []).some((a) => a.slots.length > 0);

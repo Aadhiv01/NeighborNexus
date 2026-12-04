@@ -25,12 +25,20 @@ export default function ProviderBookings() {
   const { data: bookings = [], isPending } = useQuery({ queryKey: qk.providerBookings, queryFn: api.providerBookings });
 
   const update = useMutation({
-    mutationFn: ({ id, status }: { id: string; status: BookingStatus }) => api.setBookingStatus(id, status),
-    onSuccess: (b) => {
+    mutationFn: ({ id, status }: { id: string; status: BookingStatus; wasRequest?: boolean }) => api.setBookingStatus(id, status),
+    onSuccess: (b, { wasRequest }) => {
       queryClient.invalidateQueries({ queryKey: qk.providerBookings });
       queryClient.invalidateQueries({ queryKey: qk.providerProfile });
       queryClient.invalidateQueries({ queryKey: qk.slotsAll });
-      toast({ tone: "success", title: "Booking updated", detail: `${b.serviceName || "Booking"} is now ${b.status}.` });
+      if (wasRequest) {
+        toast(
+          b.status === "upcoming"
+            ? { tone: "success", title: "Request accepted", detail: "It is booked, and the member has been told." }
+            : { tone: "success", title: "Request declined", detail: "The time is free again, and the member has been told." }
+        );
+      } else {
+        toast({ tone: "success", title: "Booking updated", detail: `${b.serviceName || "Booking"} is now ${b.status}.` });
+      }
       setToCancel(null);
     },
     onError: (err) => {
@@ -64,6 +72,7 @@ export default function ProviderBookings() {
           onValueChange={(v) => { setStatus(v as "" | BookingStatus); setVisible(PAGE); }}
           options={[
             { value: "", label: "All statuses" },
+            { value: "pending", label: "Requests to answer" },
             { value: "upcoming", label: "Upcoming" },
             { value: "completed", label: "Completed" },
             { value: "canceled", label: "Canceled" },
@@ -110,7 +119,28 @@ export default function ProviderBookings() {
                     </td>
                     <td className="px-5 py-4 align-top"><StatusBadge status={b.status} /></td>
                     <td className="px-5 py-4 align-top">
-                      {b.status === "upcoming" ? (
+                      {b.status === "pending" ? (
+                        <div className="flex justify-end gap-2">
+                          <Button
+                            size="sm"
+                            icon={<CheckIcon width={16} height={16} />}
+                            loading={update.isPending && update.variables?.id === b._id && update.variables.status === "upcoming"}
+                            onClick={() => update.mutate({ id: b._id, status: "upcoming", wasRequest: true })}
+                            aria-label={`Accept request from ${nameOf(b.user, "member")}`}
+                          >
+                            Accept
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="danger"
+                            icon={<XIcon width={16} height={16} />}
+                            onClick={() => setToCancel(b)}
+                            aria-label={`Decline request from ${nameOf(b.user, "member")}`}
+                          >
+                            Decline
+                          </Button>
+                        </div>
+                      ) : b.status === "upcoming" ? (
                         <div className="flex justify-end gap-2">
                           <Button
                             size="sm"
@@ -153,15 +183,15 @@ export default function ProviderBookings() {
       <ConfirmDialog
         open={Boolean(toCancel)}
         onOpenChange={(open) => !open && setToCancel(null)}
-        title="Cancel this booking?"
+        title={toCancel?.status === "pending" ? "Decline this request?" : "Cancel this booking?"}
         description={
           toCancel
-            ? `${toCancel.serviceName || "Booking"} for ${nameOf(toCancel.user, "the member")} on ${formatBookingDate(toCancel.date, "long")}. The time goes back on offer.`
+            ? `${toCancel.serviceName || "Booking"} for ${nameOf(toCancel.user, "the member")} on ${formatBookingDate(toCancel.date, "long")}. The time goes back on offer${toCancel.status === "pending" ? " and they are told you can’t take it" : ""}.`
             : ""
         }
-        confirmLabel="Cancel booking"
+        confirmLabel={toCancel?.status === "pending" ? "Decline request" : "Cancel booking"}
         loading={update.isPending}
-        onConfirm={() => toCancel && update.mutate({ id: toCancel._id, status: "canceled" })}
+        onConfirm={() => toCancel && update.mutate({ id: toCancel._id, status: "canceled", wasRequest: toCancel.status === "pending" })}
       />
     </Page>
   );
