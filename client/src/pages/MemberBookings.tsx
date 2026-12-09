@@ -96,7 +96,9 @@ export default function MemberBookings() {
                   </p>
                 ) : null}
                 {b.canceledBy === "system" ? (
-                  <p className="m-0 mt-0.5 text-sm text-ink-soft">This request lapsed because it was not answered in time.</p>
+                  <p className="m-0 mt-0.5 text-sm text-ink-soft">
+                    This request timed out before {nameOf(b.serviceProviderId, "the provider")} replied. It was not a refusal.
+                  </p>
                 ) : b.declined ? (
                   <p className="m-0 mt-0.5 text-sm text-ink-soft">{nameOf(b.serviceProviderId, "The provider")} couldn’t take this one.</p>
                 ) : null}
@@ -107,7 +109,12 @@ export default function MemberBookings() {
                 ) : null}
               </div>
               <div className="flex items-center gap-3">
-                <StatusBadge status={b.status} />
+                <StatusBadge status={b.status} canceledBy={b.canceledBy} declined={b.declined} />
+                {b.canceledBy === "system" && typeof b.serviceProviderId === "object" && b.serviceProviderId.userId && (
+                  <LinkButton to={`/services/${b.serviceProviderId.userId}`} variant="secondary" size="sm">
+                    Ask again
+                  </LinkButton>
+                )}
                 {b.status === "pending" && (
                   <>
                     <span className="max-w-[11rem] text-right text-xs text-ink-soft">Waiting for {nameOf(b.serviceProviderId, "the provider")} to answer.</span>

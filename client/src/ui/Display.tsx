@@ -62,7 +62,10 @@ const statusTone: Record<BookingStatus, keyof typeof tones> = {
   canceled: "warn",
 };
 
-export function StatusBadge({ status }: { status: BookingStatus }) {
+/** A canceled booking says why when it was not a plain cancel: a request that timed out, or one declined. */
+export function StatusBadge({ status, canceledBy, declined }: { status: BookingStatus; canceledBy?: string; declined?: boolean }) {
+  if (status === "canceled" && canceledBy === "system") return <Badge tone="neutral">Expired</Badge>;
+  if (status === "canceled" && declined) return <Badge tone="neutral">Declined</Badge>;
   return <Badge tone={statusTone[status]}>{status[0].toUpperCase() + status.slice(1)}</Badge>;
 }
 

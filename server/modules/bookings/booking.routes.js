@@ -149,7 +149,7 @@ router.get('/', authenticate, async (req, res) => {
   const bookings = await Booking.find(filter)
     .sort({ date: -1, startTime: 1 })
     .populate('user', 'name email')
-    .populate('serviceProviderId', 'name location')
+    .populate('serviceProviderId', 'name location userId')
     .lean();
 
   // Members are told when rescheduling closes, so the screen never has to guess.
@@ -163,7 +163,7 @@ router.get('/', authenticate, async (req, res) => {
 router.get('/:id', authenticate, validate({ params: schemas.idParam }), async (req, res) => {
   const booking = await Booking.findById(req.valid.params.id)
     .populate('user', 'name email')
-    .populate('serviceProviderId', 'name location')
+    .populate('serviceProviderId', 'name location userId')
     .lean();
   if (!booking) return res.status(404).json({ msg: 'Booking not found' });
 

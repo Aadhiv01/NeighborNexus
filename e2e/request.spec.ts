@@ -1,4 +1,6 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
+import { MongoClient, ObjectId } from "mongodb";
+import { E2E } from "../playwright.config";
 import { MEMBER, MEMBER2, PROVIDER, chooseDayWithSlots, toastRegion, pick } from "./helpers";
 
 const API = "http://localhost:4100/api";
@@ -136,5 +138,48 @@ test.describe.serial("a provider who approves bookings", () => {
     await expect(page.getByRole("button", { name: /^Request/ })).toBeVisible();
     await ctx.close();
     await setApproval(request, true);
+  });
+
+  test("a request that timed out says so plainly, is labelled Expired, and offers Ask again", async ({ browser }) => {
+    const memberCtx = await browser.newContext({ storageState: MEMBER });
+    const providerCtx = await browser.newContext({ storageState: PROVIDER });
+    const member = await memberCtx.newPage();
+    const provider = await providerCtx.newPage();
+
+    await member.goto("/services");
+    await member.locator("a", { hasText: "Maya Chen" }).click();
+    await chooseDayWithSlots(member, "book", 3, 3);
+    await pick(member.locator('input[name="book-slot"]').first());
+    await member.getByRole("button", { name: /^Request/ }).click();
+    await expect(member.getByText("Request sent", { exact: true })).toBeVisible();
+
+    // The expiry job itself is checked against the database elsewhere (`npm run check:expiry`). It cannot
+    // run here because it depends on hours passing, so this applies its result to the request directly.
+    const mongo = await MongoClient.connect(E2E.mongo);
+    try {
+      const pending = await mongo.db().collection("bookings").find({ status: "pending" }).toArray();
+      expect(pending.length).toBe(1);
+      await mongo.db().collection("bookings").updateOne(
+        { _id: new ObjectId(pending[0]._id) },
+        { $set: { status: "canceled", canceledBy: "system", canceledAt: new Date(), canceledHoursBefore: 80 } }
+      );
+    } finally {
+      await mongo.close();
+    }
+
+    await member.goto("/bookings");
+    await pick(member.getByRole("radio", { name: "Past" }));
+    const row = member.getByRole("listitem").filter({ hasText: "Emergency leak repair" }).first();
+    await expect(row.getByText("Expired", { exact: true })).toBeVisible();
+    await expect(row.getByText(/timed out before .* replied. It was not a refusal/)).toBeVisible();
+    await expect(row.getByText("Canceled", { exact: true })).toHaveCount(0);
+    await row.getByRole("link", { name: "Ask again" }).click();
+    await expect(member.getByRole("heading", { name: "Book a service" })).toBeVisible();
+    await expect(member).toHaveURL(/\/services\//);
+
+    await provider.goto("/dashboard/serviceprovider/bookings");
+    await expect(provider.getByRole("row").filter({ hasText: "Emergency leak repair" }).getByText("Expired", { exact: true })).toBeVisible();
+    await memberCtx.close();
+    await providerCtx.close();
   });
 });

@@ -62,32 +62,42 @@ const HOUR = 3600 * 1000;
     const again = await expireStaleRequests({ now });
     check('running again changes nothing', (await Notification.countDocuments({ booking: b._id, type: 'booking_expired' })) === 2 && again === 0, `expired ${again}`);
 
-    // A request for a time that arrives sooner than 24 hours lapses when that time starts.
-    const soon = await make('08:00', '09:00', new Date(at(8).getTime() - 5 * HOUR));
+    // Short notice: a request for a time under two days away waits only 4 hours.
+    const soonSent = new Date(at(8).getTime() - 30 * HOUR);
+    const soon = await make('08:00', '09:00', soonSent);
     made.push(soon);
-    await expireStaleRequests({ now: new Date(at(8).getTime() - 60000) });
-    check('a request is kept until its own start time', (await Booking.findById(soon._id).lean()).status === 'pending');
-    await expireStaleRequests({ now: at(8) });
-    check('it lapses when its start time arrives', (await Booking.findById(soon._id).lean()).status === 'canceled');
+    await expireStaleRequests({ now: new Date(soonSent.getTime() + 4 * HOUR - 60000) });
+    check('a short-notice request is kept for 4 hours', (await Booking.findById(soon._id).lean()).status === 'pending');
+    await expireStaleRequests({ now: new Date(soonSent.getTime() + 4 * HOUR) });
+    check('and lapses at 4 hours', (await Booking.findById(soon._id).lean()).status === 'canceled');
+
+    // A request sent just before its time lapses when that time starts, not 4 hours later.
+    const late = await make('09:00', '10:00', new Date(at(9).getTime() - 2 * HOUR));
+    made.push(late);
+    await expireStaleRequests({ now: new Date(at(9).getTime() - 60000) });
+    check('a request is kept until its own start time', (await Booking.findById(late._id).lean()).status === 'pending');
+    await expireStaleRequests({ now: at(9) });
+    check('it lapses when its start time arrives', (await Booking.findById(late._id).lean()).status === 'canceled');
 
     // Racing jobs: exactly one may expire a request and send the updates.
-    const racing = await make('10:00', '11:00', at(10));
+    const racing = await make('10:00', '11:00', new Date(at(10).getTime() - 5 * 24 * HOUR));
     made.push(racing);
-    const race = await Promise.all([1, 2, 3].map(() => expireStaleRequests({ now: new Date(at(10).getTime() + 25 * HOUR) })));
+    const race = await Promise.all([1, 2, 3].map(() => expireStaleRequests({ now: new Date(at(10).getTime() - 4 * 24 * HOUR + 1 * HOUR) })));
     check('concurrent jobs expire it exactly once',
       (await Notification.countDocuments({ booking: racing._id, type: 'booking_expired' })) === 2, `${race.join(',')}`);
 
     // Answered and confirmed bookings are never touched.
-    const upcoming = await make('12:00', '13:00', at(12), 'upcoming');
+    const upcoming = await make('12:00', '13:00', new Date(at(12).getTime() - 5 * 24 * HOUR), 'upcoming');
     made.push(upcoming);
     await expireStaleRequests({ now: new Date(at(12).getTime() + 48 * HOUR) });
     check('an accepted booking is never expired', (await Booking.findById(upcoming._id).lean()).status === 'upcoming');
 
     // The number of hours is a setting.
-    const short = await make('14:00', '15:00', at(14));
+    const shortSent = new Date(at(14).getTime() - 5 * 24 * HOUR);
+    const short = await make('14:00', '15:00', shortSent);
     made.push(short);
-    await expireStaleRequests({ now: new Date(at(14).getTime() + 3 * HOUR), hours: 2 });
-    check('the limit can be shorter', (await Booking.findById(short._id).lean()).status === 'canceled');
+    await expireStaleRequests({ now: new Date(shortSent.getTime() + 3 * HOUR), hours: 2 });
+    check('the general limit can be shorter', (await Booking.findById(short._id).lean()).status === 'canceled');
   } finally {
     const ids = made.map((m) => m._id);
     await Notification.deleteMany({ booking: { $in: ids } });

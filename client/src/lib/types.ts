@@ -84,6 +84,8 @@ export interface Person {
   name?: string;
   email?: string;
   location?: string;
+  /** On a booking's provider: the id the provider's public page uses. */
+  userId?: string;
 }
 
 export interface Booking {

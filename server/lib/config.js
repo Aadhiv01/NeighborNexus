@@ -19,6 +19,9 @@ const schema = z.object({
   RESCHEDULE_NOTICE_HOURS: z.coerce.number().min(0).default(12),
   // How long a booking request waits for the provider before it lapses and frees the time.
   REQUEST_EXPIRY_HOURS: z.coerce.number().min(1).default(24),
+  // A request for a time less than two days away waits less, since people booking at short notice
+  // move on to someone else within hours. It still never outlives the time it asks for.
+  REQUEST_EXPIRY_SHORT_NOTICE_HOURS: z.coerce.number().min(1).default(4),
 });
 
 const env = schema.parse(process.env);

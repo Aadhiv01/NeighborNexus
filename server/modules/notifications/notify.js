@@ -66,8 +66,9 @@ async function notifyBookingUnsafe(booking, event, { by, was }) {
     return notify(booking.user?._id ?? booking.user, { type: 'booking_declined', title: 'Request declined', body: `${provider.name} can't take ${service} on ${when}. The time is free again, so you can pick another.`, link: MEMBER_LINK, ...ids });
   }
   if (event === 'expired') {
-    await notify(booking.user?._id ?? booking.user, { type: 'booking_expired', title: 'Request expired', body: `${provider.name} did not answer in time for ${service} on ${when}. The time is free again, so you can try another time or another provider.`, link: MEMBER_LINK, ...ids });
-    return notify(provider.userId, { type: 'booking_expired', title: 'A request expired', body: `The request from ${member.name} for ${service} on ${when} lapsed because it was not answered.`, link: PROVIDER_LINK, ...ids });
+    // Say plainly that a timer ran out. Members read a silent expiry as "they canceled on me".
+    await notify(booking.user?._id ?? booking.user, { type: 'booking_expired', title: 'Your request timed out', body: `${provider.name} had not replied by the time limit for ${service} on ${when}, so the request closed and the time is free again. It was not a refusal. You can ask again, or choose another time or provider.`, link: MEMBER_LINK, ...ids });
+    return notify(provider.userId, { type: 'booking_expired', title: 'A request timed out', body: `The request from ${member.name} for ${service} on ${when} closed because it was not answered in time.`, link: PROVIDER_LINK, ...ids });
   }
   if (event === 'rescheduled') {
     return notify(provider.userId, { type: 'booking_rescheduled', title: 'Booking rescheduled', body: `${member.name} moved ${service} from ${was} to ${when}.`, link: PROVIDER_LINK, ...ids });

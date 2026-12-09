@@ -11,9 +11,10 @@ and why. Dates are deliberately absent.
 - ~~Time off for providers~~ Done (blocked days and hours, with a keep-or-cancel choice for bookings already inside).
 - ~~"Request and confirm" mode~~ Done: a provider chooses to approve every booking, only first-time
   customers, or only short-notice bookings. A request holds the time, can be accepted, declined or
-  withdrawn, and lapses if nobody answers. Still to do: a shorter wait for short-notice requests, an
-  "Expired" label with an "Ask again" button, a waiting-requests count on the dashboard, and one
-  reminder to the provider (needs the provider's timezone first, so it is not sent at night).
+  withdrawn, and lapses if nobody answers (24 hours, or 4 hours when the time is under two days away).
+  A lapsed request is labelled Expired, says it was a timeout and not a refusal, and offers Ask again.
+  Still to do: a waiting-requests count on the dashboard, and one reminder to the provider (needs the
+  provider's timezone first, so it is not sent at night).
   Reddit evidence for the choices (mostly Rover and Airbnb): customers move on within 1 to 2 hours,
   providers want approval only for new customers and short notice, and they dislike being penalised
   for requests that lapse. No public response-time or acceptance-rate score for that reason.
