@@ -446,18 +446,17 @@ async function main() {
   check('location can be cleared', cleared.status === 200 && cleared.data.geo === undefined);
 
   // Approval mode is a provider setting, off by default, and public so members know what to expect.
-  check('approval is off by default', mine.data.requiresApproval === false, JSON.stringify(mine.data.requiresApproval));
-  const asked = await api(`/api/serviceprovider/profile/${mine.data.userId}`, {
-    method: 'PUT', token: prov.data.token, body: { requiresApproval: true },
-  });
-  check('a provider can switch approval on', asked.status === 200 && asked.data.requiresApproval === true);
+  const setApproval = (body) =>
+    api(`/api/serviceprovider/profile/${mine.data.userId}`, { method: 'PUT', token: prov.data.token, body });
+  check('approval is off by default', mine.data.approvalMode === 'off' && mine.data.shortNoticeHours === 48, JSON.stringify([mine.data.approvalMode, mine.data.shortNoticeHours]));
+  const asked = await setApproval({ approvalMode: 'all' });
+  check('a provider can ask to approve every booking', asked.status === 200 && asked.data.approvalMode === 'all');
   const listed = (await api('/api/serviceprovider')).data.find((p) => p.userId === mine.data.userId);
   const publicPage = await api(`/api/serviceprovider/profile/${mine.data.userId}`);
-  check('members can see the setting on the list and on the profile', listed?.requiresApproval === true && publicPage.data.requiresApproval === true);
-  const wrongType = await api(`/api/serviceprovider/profile/${mine.data.userId}`, {
-    method: 'PUT', token: prov.data.token, body: { requiresApproval: 'yes' },
-  });
-  check('a non-boolean setting is rejected', wrongType.status === 400);
+  check('members can see the rule on the list and on the profile', listed?.approvalMode === 'all' && publicPage.data.approvalMode === 'all' && publicPage.data.shortNoticeHours === 48);
+  check('an unknown mode is rejected', (await setApproval({ approvalMode: 'sometimes' })).status === 400);
+  check('a window under one hour is rejected', (await setApproval({ shortNoticeHours: 0 })).status === 400);
+  check('a window must be a number', (await setApproval({ shortNoticeHours: 'soon' })).status === 400);
   // ── a request to a provider who approves bookings ─────────────────────
   {
     const pid = mine.data._id;
@@ -519,10 +518,53 @@ async function main() {
     check('declining by cancel is also a decline', viaDelete.status === 200 && viaDelete.data.booking?.declined === true);
   }
 
+  // ── which bookings need approval: all, short notice, new customers ────
+  {
+    const pid = mine.data._id;
+    const svc = mine.data.services[0]._id;
+    const login = async (email) => (await api('/api/auth', { method: 'POST', body: { email, password: 'password123' } })).data.token;
+    const alexTok = await login('alex@example.com');
+    const samTok = await login('sam@example.com');
+    const far = await findOpenDate(pid, svc, 6); // well outside any short notice window
+    const ask = async (tok, w = far) =>
+      (await api(`/api/bookings/needs-approval?serviceProviderId=${pid}&date=${w.date}&startTime=${w.slot.start}`, { token: tok })).data.needsApproval;
+    const bodyFor = (w = far) => ({ serviceProviderId: pid, serviceId: svc, date: w.date, startTime: w.slot.start, endTime: w.slot.end });
+
+    await setApproval({ approvalMode: 'off' });
+    check('off: no booking needs approval', (await ask(alexTok)) === false);
+    check('the question needs a signed in member', (await api(`/api/bookings/needs-approval?serviceProviderId=${pid}&date=${far.date}&startTime=${far.slot.start}`)).status === 401);
+
+    await setApproval({ approvalMode: 'all' });
+    check('all: every booking needs approval', (await ask(alexTok)) === true);
+
+    await setApproval({ approvalMode: 'short_notice', shortNoticeHours: 1 });
+    check('short notice: a booking days away does not need approval', (await ask(alexTok)) === false);
+    await setApproval({ approvalMode: 'short_notice', shortNoticeHours: 720 });
+    check('short notice: a booking inside the window does', (await ask(alexTok)) === true);
+    const near = await api('/api/bookings', { method: 'POST', token: alexTok, body: bodyFor() });
+    check('and the booking itself becomes a request', near.status === 201 && near.data.status === 'pending', JSON.stringify(near.data));
+    await api(`/api/bookings/${near.data._id}`, { method: 'DELETE', token: alexTok });
+
+    // New customers: Sam completes a job with Maya, after which Sam no longer needs approval.
+    await setApproval({ approvalMode: 'new_customers' });
+    check('new customers: someone who has not had a job done needs approval', (await ask(samTok)) === true);
+    await setApproval({ approvalMode: 'off' });
+    const job = await api('/api/bookings', { method: 'POST', token: samTok, body: bodyFor() });
+    check('(setup) Sam books while approval is off', job.status === 201 && job.data.status === 'upcoming');
+    await api(`/api/serviceprovider/bookings/${job.data._id}`, { method: 'PUT', token: prov.data.token, body: { status: 'completed' } });
+    await setApproval({ approvalMode: 'new_customers' });
+    check('new customers: after a completed job they no longer do', (await ask(samTok)) === false);
+    const again = await findOpenDate(pid, svc, 7);
+    const second = await api('/api/bookings', { method: 'POST', token: samTok, body: bodyFor(again) });
+    check('and their next booking is confirmed at once', second.status === 201 && second.data.status === 'upcoming', JSON.stringify(second.data));
+    await api(`/api/bookings/${second.data._id}`, { method: 'DELETE', token: samTok });
+    await setApproval({ approvalMode: 'off', shortNoticeHours: 48 });
+  }
+
   const off = await api(`/api/serviceprovider/profile/${mine.data.userId}`, {
-    method: 'PUT', token: prov.data.token, body: { requiresApproval: false },
+    method: 'PUT', token: prov.data.token, body: { approvalMode: 'off', shortNoticeHours: 48 },
   });
-  check('and off again', off.status === 200 && off.data.requiresApproval === false);
+  check('and off again', off.status === 200 && off.data.approvalMode === 'off');
 
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);

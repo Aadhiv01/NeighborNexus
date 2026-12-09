@@ -1,15 +1,16 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
-import { MEMBER, PROVIDER, chooseDayWithSlots, toastRegion, pick } from "./helpers";
+import { MEMBER, MEMBER2, PROVIDER, chooseDayWithSlots, toastRegion, pick } from "./helpers";
 
 const API = "http://localhost:4100/api";
 
-/** Switches "Ask me first" on or off for Maya Chen, the way her profile switch does. */
-async function setApproval(request: APIRequestContext, on: boolean) {
+/** Sets Maya Chen's booking rule, the way her profile page does. `true` and `false` mean "all" and "off". */
+async function setApproval(request: APIRequestContext, rule: boolean | { approvalMode: string; shortNoticeHours?: number }) {
+  const data = typeof rule === "boolean" ? { approvalMode: rule ? "all" : "off" } : rule;
   const login = await request.post(`${API}/auth`, { data: { email: "maya@example.com", password: "password123" } });
   const { token } = await login.json();
   const headers = { Authorization: `Bearer ${token}` };
   const me = await (await request.get(`${API}/serviceprovider/profile`, { headers })).json();
-  await request.put(`${API}/serviceprovider/profile/${me.userId}`, { headers, data: { requiresApproval: on } });
+  await request.put(`${API}/serviceprovider/profile/${me.userId}`, { headers, data });
 }
 
 test.describe.serial("a provider who approves bookings", () => {
@@ -105,5 +106,35 @@ test.describe.serial("a provider who approves bookings", () => {
     await expect(member.getByText("Pending", { exact: true })).toHaveCount(0);
     await memberCtx.close();
     await providerCtx.close();
+  });
+
+  test("with a short-notice rule, days ahead is confirmed at once and the page explains the rule", async ({ browser, request }) => {
+    await setApproval(request, { approvalMode: "short_notice", shortNoticeHours: 24 });
+    const ctx = await browser.newContext({ storageState: MEMBER });
+    const page = await ctx.newPage();
+    await page.goto("/services");
+    await page.locator("a", { hasText: "Maya Chen" }).click();
+    await expect(page.getByText(/Bookings less than 1 day away need Maya’s approval/)).toBeVisible();
+
+    await chooseDayWithSlots(page, "book", 3, 3);
+    await pick(page.locator('input[name="book-slot"]').first());
+    await expect(page.getByRole("button", { name: /^Confirm/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Request/ })).toHaveCount(0);
+    await ctx.close();
+    await setApproval(request, true); // back to the rule the other tests in this file expect
+  });
+
+  test("the rule for first-time customers is explained, and a member with no history gets a request button", async ({ browser, request }) => {
+    await setApproval(request, { approvalMode: "new_customers" });
+    const ctx = await browser.newContext({ storageState: MEMBER2 });
+    const page = await ctx.newPage();
+    await page.goto("/services");
+    await page.locator("a", { hasText: "Maya Chen" }).click();
+    await expect(page.getByText(/Maya approves first-time customers/)).toBeVisible();
+    await chooseDayWithSlots(page, "book", 3, 3);
+    await pick(page.locator('input[name="book-slot"]').first());
+    await expect(page.getByRole("button", { name: /^Request/ })).toBeVisible();
+    await ctx.close();
+    await setApproval(request, true);
   });
 });

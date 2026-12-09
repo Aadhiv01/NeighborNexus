@@ -61,7 +61,7 @@ router.get('/', validate({ query: schemas.searchQuery }), async (req, res) => {
   }
 
   const fields =
-    'userId name profilePicture bio services availability timeOff rating location experience availableForEmergency requiresApproval geo';
+    'userId name profilePicture bio services availability timeOff rating location experience availableForEmergency approvalMode shortNoticeHours geo';
 
   let providers;
   if (lat !== undefined) {
@@ -82,7 +82,7 @@ router.get('/', validate({ query: schemas.searchQuery }), async (req, res) => {
       {
         $project: {
           userId: 1, name: 1, profilePicture: 1, bio: 1, services: 1, availability: 1, timeOff: 1, rating: 1,
-          location: 1, experience: 1, availableForEmergency: 1, requiresApproval: 1, geo: 1, distanceMeters: 1,
+          location: 1, experience: 1, availableForEmergency: 1, approvalMode: 1, shortNoticeHours: 1, geo: 1, distanceMeters: 1,
         },
       },
     ]);

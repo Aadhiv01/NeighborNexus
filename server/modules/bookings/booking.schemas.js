@@ -13,6 +13,12 @@ const slotsQuery = z.object({
   excludeBookingId: objectId('Invalid booking id').optional(),
 });
 
+const needsApprovalQuery = z.object({
+  serviceProviderId: objectId('Invalid serviceProviderId'),
+  date: isoDate,
+  startTime: hhmm('startTime must be HH:mm'),
+});
+
 const streamQuery = z.object({ serviceProviderId: objectId('Invalid serviceProviderId') });
 
 const create = z.object({
@@ -37,4 +43,4 @@ const updateStatus = z.object({
   timeSpent: z.coerce.number().min(0).optional(),
 });
 
-module.exports = { streamQuery, slotsQuery, create, reschedule, idParam, updateStatus };
+module.exports = { needsApprovalQuery, streamQuery, slotsQuery, create, reschedule, idParam, updateStatus };

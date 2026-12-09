@@ -103,8 +103,10 @@ const ServiceProviderSchema = new mongoose.Schema(
     location: { type: String, trim: true },
     geo: { type: PointSchema, default: undefined },
     availableForEmergency: { type: Boolean, default: false },
-    // When true, a booking is a request the provider accepts or declines, and it holds the slot meanwhile.
-    requiresApproval: { type: Boolean, default: false },
+    // Which bookings are requests the provider accepts or declines (see bookings/approval.js). A request
+    // holds its slot meanwhile. Hours only matter for 'short_notice'.
+    approvalMode: { type: String, enum: ['off', 'all', 'new_customers', 'short_notice'], default: 'off' },
+    shortNoticeHours: { type: Number, default: 48, min: 1, max: 720 },
   },
   { timestamps: true }
 );

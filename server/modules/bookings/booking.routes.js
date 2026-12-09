@@ -4,6 +4,7 @@ const authenticate = require('../../middleware/auth');
 const validate = require('../../lib/validate');
 const Booking = require('./booking.model');
 const { HOLDING_STATUSES } = Booking;
+const { approvalFor } = require('./approval');
 const ServiceProvider = require('../providers/provider.model');
 const { startOfDayUTC, slotsForDay, toMinutes, localISO, dropPastSlots, rescheduleDeadline, cancelInfo, declineInfo } = require('./slots');
 const config = require('../../lib/config');
@@ -66,6 +67,16 @@ router.get('/slots', validate({ query: schemas.slotsQuery }), async (req, res) =
   return res.json({ date: day, service, slots });
 });
 
+// GET /api/bookings/needs-approval: would this member's booking be a request? Lets the page say so
+// before they press the button. The answer comes from the same rule the booking itself uses.
+router.get('/needs-approval', authenticate, validate({ query: schemas.needsApprovalQuery }), async (req, res) => {
+  const { serviceProviderId, date, startTime } = req.valid.query;
+  const provider = await ServiceProvider.findById(serviceProviderId).lean();
+  if (!provider) return res.status(404).json({ msg: 'Service provider not found' });
+  const needs = await approvalFor(provider, { userId: req.user.id, date: startOfDayUTC(date), startTime });
+  return res.json({ needsApproval: needs });
+});
+
 // POST /api/bookings
 router.post('/', authenticate, validate({ body: schemas.create }), async (req, res) => {
   // Providers offer services; they don't book them. Enforced here, not only in the UI.
@@ -104,10 +115,11 @@ router.post('/', authenticate, validate({ body: schemas.create }), async (req, r
     return res.status(409).json({ msg: 'That slot is not available for this provider' });
   }
 
-  // A provider who approves bookings gets a request. It holds the slot, like a confirmed booking, until
-  // they answer. The unique index is the real guard against concurrent double-booking either way.
+  // Depending on the provider's rule, this booking may be a request. It holds the slot, like a confirmed
+  // booking, until they answer. The unique index is the real guard against concurrent double-booking.
+  const asRequest = await approvalFor(provider, { userId: req.user.id, date: day, startTime });
   const booking = await Booking.create({
-    status: provider.requiresApproval ? 'pending' : 'upcoming',
+    status: asRequest ? 'pending' : 'upcoming',
     user: req.user.id,
     serviceProviderId,
     serviceId,

@@ -9,7 +9,14 @@ and why. Dates are deliberately absent.
   Later: a short interactive preview of weekly hours and next free time for providers, once there is
   real supply to show.
 - ~~Time off for providers~~ Done (blocked days and hours, with a keep-or-cancel choice for bookings already inside).
-- "Request and confirm" mode: a provider can approve bookings before they count.
+- ~~"Request and confirm" mode~~ Done: a provider chooses to approve every booking, only first-time
+  customers, or only short-notice bookings. A request holds the time, can be accepted, declined or
+  withdrawn, and lapses if nobody answers. Still to do: a shorter wait for short-notice requests, an
+  "Expired" label with an "Ask again" button, a waiting-requests count on the dashboard, and one
+  reminder to the provider (needs the provider's timezone first, so it is not sent at night).
+  Reddit evidence for the choices (mostly Rover and Airbnb): customers move on within 1 to 2 hours,
+  providers want approval only for new customers and short notice, and they dislike being penalised
+  for requests that lapse. No public response-time or acceptance-rate score for that reason.
 - Timezones. Times are stored as plain `HH:mm`, so reminders, "next free" and the reschedule cutoff
   assume the server and provider share a zone. Fix: store the provider's IANA zone, keep instants in
   UTC, format in the viewer's zone.

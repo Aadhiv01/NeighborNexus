@@ -111,6 +111,10 @@ export const api = {
   slots: (serviceProviderId: string, serviceId: string, date: string, excludeBookingId?: string) =>
     get<SlotsResponse>("/bookings/slots", { serviceProviderId, serviceId, date, excludeBookingId }),
 
+  /** Would this member's booking at that time be a request? Same rule the booking uses. */
+  needsApproval: (serviceProviderId: string, date: string, startTime: string) =>
+    get<{ needsApproval: boolean }>("/bookings/needs-approval", { serviceProviderId, date, startTime }),
+
   stats: () => get<Stats>("/stats"),
 
   // member bookings

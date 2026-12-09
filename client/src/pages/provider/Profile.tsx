@@ -1,12 +1,13 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, errorMessage, qk } from "../../lib/api";
+import { approvalSummary } from "../../lib/approval";
 import { formatTime, money } from "../../lib/date";
-import type { DayAvailability, Provider } from "../../lib/types";
+import type { ApprovalMode, DayAvailability, Provider } from "../../lib/types";
 import Page from "../../layout/Page";
 import { Badge, Card, Monogram, PageHeader, Rating, SectionTitle } from "../../ui/Display";
 import { Button, LinkButton } from "../../ui/Button";
-import { SwitchField, TextArea, TextField } from "../../ui/Fields";
+import { SelectField, SwitchField, TextArea, TextField } from "../../ui/Fields";
 import { ErrorNote, PageLoading, useToast } from "../../ui/Feedback";
 import { PencilIcon } from "../../ui/Icons";
 
@@ -27,7 +28,8 @@ interface Form {
   phone: string;
   email: string;
   availableForEmergency: boolean;
-  requiresApproval: boolean;
+  approvalMode: ApprovalMode;
+  shortNoticeHours: string;
 }
 
 const toForm = (p: Provider): Form => ({
@@ -38,7 +40,8 @@ const toForm = (p: Provider): Form => ({
   phone: p.contactInfo?.phone || "",
   email: p.contactInfo?.email || "",
   availableForEmergency: Boolean(p.availableForEmergency),
-  requiresApproval: Boolean(p.requiresApproval),
+  approvalMode: p.approvalMode ?? "off",
+  shortNoticeHours: String(p.shortNoticeHours ?? 48),
 });
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
@@ -70,7 +73,8 @@ export default function ProviderProfile() {
         location: v.location,
         experience: Number(v.experience) || 0,
         availableForEmergency: v.availableForEmergency,
-        requiresApproval: v.requiresApproval,
+        approvalMode: v.approvalMode,
+        shortNoticeHours: Math.max(1, Math.round(Number(v.shortNoticeHours)) || 48),
         contactInfo: { phone: v.phone, email: v.email },
       }),
     onSuccess: () => {
@@ -149,13 +153,33 @@ export default function ProviderProfile() {
             <div className="flex items-center">
               <SwitchField label="Emergency call-outs" hint="Show an emergency badge on your listing." checked={form.availableForEmergency} onChange={set("availableForEmergency")} />
             </div>
-            <div className="flex items-center">
-              <SwitchField
-                label="Ask me first"
-                hint="Bookings become requests you accept or decline. The time is held for the member while you decide."
-                checked={form.requiresApproval}
-                onChange={set("requiresApproval")}
+            <div className="md:col-span-2">
+              <SelectField
+                label="New bookings"
+                value={form.approvalMode}
+                onValueChange={(v) => set("approvalMode")(v as ApprovalMode)}
+                options={[
+                  { value: "off", label: "Confirm instantly" },
+                  { value: "all", label: "I approve every booking" },
+                  { value: "new_customers", label: "I approve first-time customers only" },
+                  { value: "short_notice", label: "I approve short-notice bookings only" },
+                ]}
               />
+              <p className="mb-0 mt-2 text-sm text-ink-soft">
+                An approval request holds the time for the member while you decide, and lapses if you do not answer. Members see this rule on your page before they book.
+              </p>
+              {form.approvalMode === "short_notice" && (
+                <div className="mt-3 max-w-xs">
+                  <TextField
+                    label="Short notice means less than (hours)"
+                    type="number"
+                    min={1}
+                    max={720}
+                    value={form.shortNoticeHours}
+                    onChange={(e) => set("shortNoticeHours")(e.target.value)}
+                  />
+                </div>
+              )}
             </div>
             <TextArea className="md:col-span-2" label="Bio" rows={4} value={form.bio} onChange={(e) => set("bio")(e.target.value)} />
             <button type="submit" className="sr-only">Save changes</button>
@@ -168,7 +192,7 @@ export default function ProviderProfile() {
               <Fact label="Experience">{profile.experience || 0} years</Fact>
               <Fact label="Phone">{profile.contactInfo?.phone || "—"}</Fact>
               <Fact label="Contact email">{profile.contactInfo?.email || "—"}</Fact>
-              <Fact label="New bookings">{profile.requiresApproval ? "You approve each one" : "Booked instantly"}</Fact>
+              <Fact label="New bookings">{approvalSummary(profile)}</Fact>
               <Fact label="Emergency call-outs">{profile.availableForEmergency ? <Badge tone="warn">Available</Badge> : "Not offered"}</Fact>
             </dl>
             <div className="mt-6">

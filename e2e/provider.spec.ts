@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { PROVIDER, toastRegion } from "./helpers";
+import { PROVIDER, chooseOption, toastRegion } from "./helpers";
 
 test.use({
   storageState: PROVIDER,
@@ -63,19 +63,20 @@ test.describe.serial("provider tools", () => {
     await expect(page.getByText("555-0100")).toBeVisible();
   });
 
-  test("switching on Ask me first is saved, shown, and can be switched off again", async ({ page }) => {
+  test("the booking rule is saved, shown, and can be changed back", async ({ page }) => {
     await page.goto("/dashboard/serviceprovider/profile");
     await expect(page.getByText("Booked instantly")).toBeVisible();
 
     await page.getByRole("button", { name: "Edit", exact: true }).click();
-    await page.getByRole("switch", { name: /Ask me first/ }).click();
+    await chooseOption(page, "New bookings", "I approve short-notice bookings only");
+    await page.getByLabel("Short notice means less than (hours)").fill("72");
     await page.getByRole("button", { name: "Save changes" }).first().click();
     await expect(toastRegion(page)).toContainText("Profile saved");
     await page.reload();
-    await expect(page.getByText("You approve each one")).toBeVisible();
+    await expect(page.getByText("You approve bookings less than 3 days away")).toBeVisible();
 
     await page.getByRole("button", { name: "Edit", exact: true }).click();
-    await page.getByRole("switch", { name: /Ask me first/ }).click();
+    await chooseOption(page, "New bookings", "Confirm instantly");
     await page.getByRole("button", { name: "Save changes" }).first().click();
     await expect(toastRegion(page)).toContainText("Profile saved");
     await expect(page.getByText("Booked instantly")).toBeVisible();

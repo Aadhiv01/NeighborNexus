@@ -57,8 +57,10 @@ export interface Provider {
   contactInfo?: { phone?: string; email?: string };
   location?: string;
   availableForEmergency?: boolean;
-  /** True when bookings are requests the provider must accept. */
-  requiresApproval?: boolean;
+  /** Which bookings are requests the provider must accept. */
+  approvalMode?: ApprovalMode;
+  /** For "short_notice": bookings starting sooner than this many hours need approval. */
+  shortNoticeHours?: number;
   /** GeoJSON point as [longitude, latitude], rounded to about 1 km. */
   geo?: { type: "Point"; coordinates: [number, number] };
   /** Only present on discovery results. */
@@ -71,6 +73,8 @@ export interface NextAvailable {
   start: string;
   end: string;
 }
+
+export type ApprovalMode = "off" | "all" | "new_customers" | "short_notice";
 
 export type BookingStatus = "pending" | "upcoming" | "completed" | "canceled";
 
@@ -120,8 +124,10 @@ export interface ProfileUpdate {
   location?: string;
   experience?: number;
   availableForEmergency?: boolean;
-  /** True when bookings are requests the provider must accept. */
-  requiresApproval?: boolean;
+  /** Which bookings are requests the provider must accept. */
+  approvalMode?: ApprovalMode;
+  /** For "short_notice": bookings starting sooner than this many hours need approval. */
+  shortNoticeHours?: number;
   contactInfo?: { phone?: string; email?: string };
   /** null removes the saved location. */
   geo?: { lat: number; lng: number } | null;

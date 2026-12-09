@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { approvalNote } from "../lib/approval";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, errorMessage, isConflict, qk } from "../lib/api";
@@ -35,6 +36,14 @@ export default function ProviderDetail() {
   const dateStr = isoDate(date);
   const isProviderUser = user?.type === "Service Provider";
   const isOwnPage = Boolean(user && provider && user.id === provider.userId);
+
+  // Whether this booking will be a request depends on the provider's rule and on who is asking.
+  const approvalQuery = useQuery({
+    queryKey: ["needsApproval", provider?._id, dateStr, slot?.start],
+    queryFn: () => api.needsApproval(provider!._id, dateStr, slot!.start),
+    enabled: Boolean(user && !isProviderUser && provider?._id && slot),
+  });
+  const asRequest = approvalQuery.data?.needsApproval === true;
 
   const slotsQuery = useQuery({
     queryKey: qk.slots(provider?._id, serviceId, dateStr),
@@ -224,6 +233,9 @@ export default function ProviderDetail() {
                     </div>
                   ))}
                 </dl>
+                {approvalNote(provider) && (
+                  <p className="mb-0 mt-4 rounded-ui bg-surface p-3 text-sm leading-relaxed">{approvalNote(provider)}</p>
+                )}
                 <p className="mb-0 mt-4 text-sm leading-relaxed text-ink-soft">
                   You can cancel any time from My bookings and the time goes back on offer.
                 </p>
@@ -251,8 +263,8 @@ export default function ProviderDetail() {
                     )}
                   </div>
                 ) : user ? (
-                  <Button size="lg" className="mt-5 w-full" disabled={!slot} loading={book.isPending} onClick={submit}>
-                    {slot ? `${provider.requiresApproval ? "Request" : "Confirm"} ${formatTime(slot.start)}` : "Select a time"}
+                  <Button size="lg" className="mt-5 w-full" disabled={!slot || approvalQuery.isLoading} loading={book.isPending} onClick={submit}>
+                    {slot ? `${asRequest ? "Request" : "Confirm"} ${formatTime(slot.start)}` : "Select a time"}
                   </Button>
                 ) : (
                   <div className="mt-5">
