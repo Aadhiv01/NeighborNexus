@@ -43,6 +43,7 @@ jobs:
       - run: npm run check:policies
       - run: npm run check:timeoff
       - run: npm run check:index
+      - run: npm run check:expiry
 
   client:
     name: Client (types, build)

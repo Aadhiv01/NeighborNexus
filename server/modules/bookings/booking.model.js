@@ -44,7 +44,8 @@ const BookingSchema = new mongoose.Schema(
       default: [],
     },
     // Recorded when a booking is canceled, so cancellations can be understood later.
-    canceledBy: { type: String, enum: ['member', 'provider'] },
+    // 'system' is a request that nobody answered in time.
+    canceledBy: { type: String, enum: ['member', 'provider', 'system'] },
     canceledAt: { type: Date },
     canceledHoursBefore: { type: Number },
     // True when the provider turned down a request. A decline is an answer, not a cancellation, so it

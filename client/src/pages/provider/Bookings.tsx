@@ -117,7 +117,11 @@ export default function ProviderBookings() {
                       <p className="m-0">{nameOf(b.user, "Member")}</p>
                       <p className="m-0 text-sm text-ink-soft">{emailOf(b.user)}</p>
                     </td>
-                    <td className="px-5 py-4 align-top"><StatusBadge status={b.status} /></td>
+                    <td className="px-5 py-4 align-top">
+                      <StatusBadge status={b.status} />
+                      {b.canceledBy === "system" && <p className="m-0 mt-1 text-xs text-ink-soft">Not answered in time</p>}
+                      {b.declined && <p className="m-0 mt-1 text-xs text-ink-soft">Declined</p>}
+                    </td>
                     <td className="px-5 py-4 align-top">
                       {b.status === "pending" ? (
                         <div className="flex justify-end gap-2">

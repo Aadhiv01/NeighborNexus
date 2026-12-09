@@ -14,6 +14,7 @@ const notificationRoutes = require('./modules/notifications/notification.routes'
 const Booking = require('./modules/bookings/booking.model');
 const live = require('./lib/live');
 const { sendDueReminders } = require('./modules/notifications/reminders');
+const { expireStaleRequests } = require('./modules/bookings/expiry');
 
 const app = express();
 
@@ -81,11 +82,12 @@ async function start() {
     logger.info(`Server running on http://localhost:${config.PORT}`);
   });
 
-  // Reminders: check every minute. Each booking is claimed atomically, so running this on
-  // several instances is safe, and REMINDERS=off turns it off for an instance.
+  // Reminders and request expiry: check every minute. Each booking is claimed atomically, so running
+  // this on several instances is safe, and REMINDERS=off turns it off for an instance.
   let reminderTimer;
   if (config.REMINDERS === 'on') {
-    const run = () => sendDueReminders().catch((err) => logger.error({ err }, 'reminder run failed'));
+    const run = () =>
+      Promise.all([sendDueReminders(), expireStaleRequests()]).catch((err) => logger.error({ err }, 'scheduled run failed'));
     run();
     reminderTimer = setInterval(run, 60 * 1000);
     reminderTimer.unref();

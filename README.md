@@ -272,10 +272,11 @@ All routes are prefixed with `/api`.
 | `npm test` | Unit tests (reminder timing, today and past slots) |
 | `npx playwright test --project=firefox` | The same browser tests in Firefox (also `--project=webkit` for Safari's engine). Install once with `npx playwright install firefox webkit` |
 | `npm run test:e2e` | End-to-end tests in a real browser with axe accessibility checks. They start their own API (4100), client (3002) and `nn_e2e` database. Run `npx playwright install chromium` once first |
+| `npm run check:expiry` | Unanswered booking requests lapse after 24 hours or at their start time, once, with both sides told |
 | `npm run check:index` | The slot index is upgraded so a pending request holds its slot (runs on a throwaway database) |
 | `npm run check:timeoff` | Time off removes times from every place they are offered, and its notes stay private |
 | `npm run check:reminders` | Reminder sending against a real database, including races |
-| `npm run reminders` | Send due reminders once and exit (for cron, when the web process runs with `REMINDERS=off`) |
+| `npm run reminders` | Send due reminders and expire unanswered requests once, then exit (for cron, when the web process runs with `REMINDERS=off`) |
 | `npm --prefix client run dev` | Client dev server (port 3001) |
 | `npm --prefix client run build` | Production build to `client/dist` |
 | `npm --prefix client run preview` | Serve the production build |

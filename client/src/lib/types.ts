@@ -97,7 +97,7 @@ export interface Booking {
   reschedules?: { date: string; startTime: string; endTime: string; at: string }[];
   /** Members only: after this moment rescheduling is closed (cancelling is not). */
   rescheduleDeadline?: string;
-  canceledBy?: "member" | "provider";
+  canceledBy?: "member" | "provider" | "system";
   canceledHoursBefore?: number;
   /** True when the provider turned down a request (not counted as a cancellation). */
   declined?: boolean;
@@ -165,6 +165,7 @@ export type NotificationType =
   | "booking_requested"
   | "booking_accepted"
   | "booking_declined"
+  | "booking_expired"
   | "booking_canceled"
   | "booking_rescheduled"
   | "booking_completed"

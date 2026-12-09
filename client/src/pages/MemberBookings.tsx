@@ -95,6 +95,11 @@ export default function MemberBookings() {
                     You can reschedule until {formatBookingDate(b.rescheduleDeadline)} at {new Date(b.rescheduleDeadline).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}.
                   </p>
                 ) : null}
+                {b.canceledBy === "system" ? (
+                  <p className="m-0 mt-0.5 text-sm text-ink-soft">This request lapsed because it was not answered in time.</p>
+                ) : b.declined ? (
+                  <p className="m-0 mt-0.5 text-sm text-ink-soft">{nameOf(b.serviceProviderId, "The provider")} couldn’t take this one.</p>
+                ) : null}
                 {b.reschedules?.length ? (
                   <p className="m-0 mt-0.5 text-sm text-ink-soft">
                     Moved from {formatBookingDate(b.reschedules[0].date)} at {formatTime(b.reschedules[0].startTime)}

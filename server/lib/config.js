@@ -17,6 +17,8 @@ const schema = z.object({
   REMINDERS: z.enum(['on', 'off']).default('on'),
   // Members can reschedule until this many hours before the start. Cancelling is always allowed.
   RESCHEDULE_NOTICE_HOURS: z.coerce.number().min(0).default(12),
+  // How long a booking request waits for the provider before it lapses and frees the time.
+  REQUEST_EXPIRY_HOURS: z.coerce.number().min(1).default(24),
 });
 
 const env = schema.parse(process.env);

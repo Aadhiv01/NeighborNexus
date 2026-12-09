@@ -14,6 +14,7 @@ const ICONS: Record<NotificationType, typeof BoltIcon> = {
   booking_requested: CalendarIcon,
   booking_accepted: CheckIcon,
   booking_declined: XIcon,
+  booking_expired: XIcon,
   booking_rescheduled: CalendarIcon,
   booking_canceled: XIcon,
   booking_completed: CheckIcon,
